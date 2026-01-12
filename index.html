@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cyber Rider Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body { background: #050505; font-family: 'Orbitron', sans-serif; overflow: hidden; }
+        canvas { 
+            display: block; 
+            margin: 0 auto; 
+            background: #0a0a0c;
+            box-shadow: 0 0 50px rgba(255, 0, 60, 0.2);
+            border: 2px solid #333;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen">
+
+    <div class="text-center mb-4">
+        <h1 class="text-3xl text-red-500 mb-2 italic tracking-tighter">CYBER RIDER</h1>
+        <p class="text-blue-400 text-xs uppercase tracking-widest">Tekan [SPASI] atau [TAP] untuk Melompat</p>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="400"></canvas>
+
+    <div id="ui" class="mt-4 text-white text-xl">
+        Score: <span id="score">0</span>
+    </div>
+
+    <div id="gameOver" class="hidden absolute inset-0 bg-black/80 flex flex-col items-center justify-center text-white">
+        <h2 class="text-5xl font-bold text-red-600 mb-4 italic">SYSTEM OVERHEAT</h2>
+        <p class="text-xl mb-6">Skor Akhir: <span id="finalScore">0</span></p>
+        <button onclick="resetGame()" class="bg-blue-600 hover:bg-blue-500 px-8 py-3 rounded-full font-bold transition transform hover:scale-110">
+            RETRY HENSHIN
+        </button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const finalScoreElement = document.getElementById('finalScore');
+        const gameOverScreen = document.getElementById('gameOver');
+
+        // Game Constants
+        let score = 0;
+        let gameActive = true;
+        let gameSpeed = 5;
+
+        // Player Object
+        const rider = {
+            x: 50,
+            y: 300,
+            width: 40,
+            height: 40,
+            color: '#ff003c',
+            dy: 0,
+            jumpForce: 12,
+            gravity: 0.6,
+            grounded: false
+        };
+
+        // Obstacles
+        let obstacles = [];
+
+        function spawnObstacle() {
+            let height = 30 + Math.random() * 50;
+            obstacles.push({
+                x: canvas.width,
+                y: canvas.height - height,
+                width: 30,
+                height: height,
+                color: '#00f3ff'
+            });
+        }
+
+        function update() {
+            if (!gameActive) return;
+
+            // Physics
+            rider.dy += rider.gravity;
+            rider.y += rider.dy;
+
+            if (rider.y + rider.height > canvas.height) {
+                rider.y = canvas.height - rider.height;
+                rider.dy = 0;
+                rider.grounded = true;
+            }
+
+            // Move Obstacles
+            obstacles.forEach((obs, index) => {
+                obs.x -= gameSpeed;
+
+                // Collision Detection
+                if (rider.x < obs.x + obs.width &&
+                    rider.x + rider.width > obs.x &&
+                    rider.y < obs.y + obs.height &&
+                    rider.y + rider.height > obs.y) {
+                    endGame();
+                }
+
+                if (obs.x + obs.width < 0) {
+                    obstacles.splice(index, 1);
+                    score++;
+                    scoreElement.innerText = score;
+                    if (score % 5 === 0) gameSpeed += 0.2; // Leveling up
+                }
+            });
+
+            if (Math.random() < 0.015) spawnObstacle();
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Background Grid (Cyberpunk style)
+            ctx.strokeStyle = '#1a1a1a';
+            for(let i=0; i<canvas.width; i+=40) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke();
+            }
+
+            // Draw Rider
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = rider.color;
+            ctx.fillStyle = rider.color;
+            ctx.fillRect(rider.x, rider.y, rider.width, rider.height);
+
+            // Draw Obstacles
+            ctx.shadowColor = '#00f3ff';
+            obstacles.forEach(obs => {
+                ctx.fillStyle = obs.color;
+                ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+            });
+            ctx.shadowBlur = 0;
+        }
+
+        function loop() {
+            update();
+            draw();
+            if (gameActive) requestAnimationFrame(loop);
+        }
+
+        function jump() {
+            if (rider.grounded) {
+                rider.dy = -rider.jumpForce;
+                rider.grounded = false;
+            }
+        }
+
+        function endGame() {
+            gameActive = false;
+            gameOverScreen.classList.remove('hidden');
+            finalScoreElement.innerText = score;
+        }
+
+        function resetGame() {
+            score = 0;
+            gameSpeed = 5;
+            obstacles = [];
+            rider.y = 300;
+            gameActive = true;
+            scoreElement.innerText = "0";
+            gameOverScreen.classList.add('hidden');
+            loop();
+        }
+
+        // Controls
+        window.addEventListener('keydown', (e) => { if(e.code === 'Space') jump(); });
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); jump(); });
+
+        loop();
+    </script>
+</body>
+</html>
